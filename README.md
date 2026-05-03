@@ -1,159 +1,100 @@
-# Turborepo starter
+# 1 Million Checkboxes
 
-This Turborepo starter is maintained by the Turborepo core team.
+A demo real-time checkbox grid using Node.js, Express, native WebSockets, Redis state storage and Pub/Sub, plus a local OIDC-style login flow.
 
-## Using this example
+## Project Overview
 
-Run the following command:
+This application simulates a large checkbox matrix with a Redis bitmap backend. The frontend loads a visible viewport slice and applies real-time updates from other users through WebSockets.
 
-```sh
-npx create-turbo@latest
+## Tech Stack
+
+- Node.js
+- Express
+- WebSockets (`ws`)
+- Redis for bitmap state and Pub/Sub
+- Custom OIDC/OAuth2-style authentication
+- Vanilla HTML, CSS, JavaScript
+
+## Features Implemented
+
+- Authenticated user login with demo OIDC authorization code flow
+- Anonymous read-only viewing
+- Real-time checkbox updates via Redis Pub/Sub and WebSockets
+- Redis bitmap storage for compact checkbox state
+- Custom rate limiting for WebSocket toggle actions
+- Visible viewport slice of a large matrix (default 32×64)
+- Clean separation of auth, Redis, grid, and rate-limiter logic
+
+## How to Run Locally
+
+1. Install dependencies:
+
+   ```bash
+   npm install
+   ```
+
+2. Copy `.env.example` to `.env` and adjust values if needed.
+
+3. Start Redis locally or configure `REDIS_URL`.
+
+4. Start the server:
+
+   ```bash
+   npm start
+   ```
+
+5. Open `http://localhost:3000`.
+
+## Environment Variables
+
+- `PORT` - server port
+- `BASE_URL` - base URL for OIDC endpoints
+- `REDIS_URL` - Redis connection string
+- `JWT_SECRET` - JWT signing secret
+- `SESSION_SECRET` - session cookie secret
+- `OIDC_CLIENT_ID` - demo client ID
+- `OIDC_CLIENT_SECRET` - demo client secret
+- `GRID_ROWS` - total grid height
+- `GRID_COLS` - total grid width
+- `VIEW_ROWS` - default viewport rows
+- `VIEW_COLS` - default viewport columns
+
+## Redis Setup
+
+Install Redis locally and start it with the default port:
+
+```bash
+redis-server
 ```
 
-## What's inside?
+The app stores all checkbox state in a Redis bitmap key `checkbox:bitmap`, and it uses Redis Pub/Sub channel `checkbox-updates` for real-time broadcasts.
 
-This Turborepo includes the following packages/apps:
+## Auth Flow Explanation
 
-### Apps and Packages
+- The frontend uses a demo OIDC authorization flow.
+- Clicking login redirects the user to `/oidc/authorize`.
+- The server authenticates the user via a demo login form, issues an auth code, and redirects back to `/auth/callback`.
+- The browser exchanges the code for an access token via `/oidc/token`.
+- The access token is stored locally and used for WebSocket authentication and protected API calls.
 
-- `docs`: a [Next.js](https://nextjs.org/) app
-- `web`: another [Next.js](https://nextjs.org/) app
-- `@repo/ui`: a stub React component library shared by both `web` and `docs` applications
-- `@repo/eslint-config`: `eslint` configurations (includes `eslint-config-next` and `eslint-config-prettier`)
-- `@repo/typescript-config`: `tsconfig.json`s used throughout the monorepo
+## WebSocket Flow Explanation
 
-Each package/app is 100% [TypeScript](https://www.typescriptlang.org/).
+- The client connects to `/ws` and includes `token` in the query string.
+- The server verifies the token and accepts the socket.
+- When a user toggles a checkbox, the client sends a `toggle` socket event.
+- The server updates the Redis bitmap and publishes the update to `checkbox-updates`.
+- All server instances subscribed to that channel broadcast the update to connected clients.
 
-### Utilities
+## Rate Limiting Logic Explanation
 
-This Turborepo has some additional tools already setup for you:
+- Rate limiting is implemented without external packages.
+- WebSocket toggle actions are throttled by Redis counter key windows.
+- The server counts toggle events per user in 10-second windows and rejects spammy activity.
 
-- [TypeScript](https://www.typescriptlang.org/) for static type checking
-- [ESLint](https://eslint.org/) for code linting
-- [Prettier](https://prettier.io) for code formatting
+## Notes
 
-### Build
-
-To build all apps and packages, run the following command:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
-
-```sh
-cd my-turborepo
-turbo build
-```
-
-Without global `turbo`, use your package manager:
-
-```sh
-cd my-turborepo
-npx turbo build
-npm dlx turbo build
-npm exec turbo build
-```
-
-You can build a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
-
-```sh
-turbo build --filter=docs
-```
-
-Without global `turbo`:
-
-```sh
-npx turbo build --filter=docs
-npm exec turbo build --filter=docs
-npm exec turbo build --filter=docs
-```
-
-### Develop
-
-To develop all apps and packages, run the following command:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
-
-```sh
-cd my-turborepo
-turbo dev
-```
-
-Without global `turbo`, use your package manager:
-
-```sh
-cd my-turborepo
-npx turbo dev
-npm exec turbo dev
-npm exec turbo dev
-```
-
-You can develop a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
-
-```sh
-turbo dev --filter=web
-```
-
-Without global `turbo`:
-
-```sh
-npx turbo dev --filter=web
-npm exec turbo dev --filter=web
-npm exec turbo dev --filter=web
-```
-
-### Remote Caching
-
-> [!TIP]
-> Vercel Remote Cache is free for all plans. Get started today at [vercel.com](https://vercel.com/signup?utm_source=remote-cache-sdk&utm_campaign=free_remote_cache).
-
-Turborepo can use a technique known as [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching) to share cache artifacts across machines, enabling you to share build caches with your team and CI/CD pipelines.
-
-By default, Turborepo will cache locally. To enable Remote Caching you will need an account with Vercel. If you don't have an account you can [create one](https://vercel.com/signup?utm_source=turborepo-examples), then enter the following commands:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
-
-```sh
-cd my-turborepo
-turbo login
-```
-
-Without global `turbo`, use your package manager:
-
-```sh
-cd my-turborepo
-npx turbo login
-npm exec turbo login
-npm exec turbo login
-```
-
-This will authenticate the Turborepo CLI with your [Vercel account](https://vercel.com/docs/concepts/personal-accounts/overview).
-
-Next, you can link your Turborepo to your Remote Cache by running the following command from the root of your Turborepo:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
-
-```sh
-turbo link
-```
-
-Without global `turbo`:
-
-```sh
-npx turbo link
-npm exec turbo link
-npm exec turbo link
-```
-
-## Useful Links
-
-Learn more about the power of Turborepo:
-
-- [Tasks](https://turborepo.dev/docs/crafting-your-repository/running-tasks)
-- [Caching](https://turborepo.dev/docs/crafting-your-repository/caching)
-- [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching)
-- [Filtering](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters)
-- [Configuration Options](https://turborepo.dev/docs/reference/configuration)
-- [CLI Usage](https://turborepo.dev/docs/reference/command-line-reference)
+- The visible region is a viewport into the full grid, demonstrating state management for a large dataset.
+- Anonymous users can view the grid but cannot toggle checkboxes.
+- The demo login supports two users:
+  - `alice@example.com` / `password123`
+  - `bob@example.com` / `password456`
